@@ -1,0 +1,7 @@
+/*
+  NativeWind v4 uses Tailwind v3 directives. Design tokens live in
+  tailwind.config.js (theme.extend), not a v4 `@theme` block.
+*/
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
