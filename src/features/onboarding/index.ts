@@ -9,9 +9,3 @@ export type { OnboardingSession } from "./session";
 
 export { ProgressDots } from "./ProgressDots";
 export type { ProgressDotsProps } from "./ProgressDots";
-
-export { OtpInput, OTP_LENGTH } from "./OtpInput";
-export type { OtpInputProps } from "./OtpInput";
-
-export { VerifiedBeat } from "./VerifiedBeat";
-export type { VerifiedBeatProps } from "./VerifiedBeat";

@@ -28,6 +28,21 @@ export const inkAlpha = {
   muted: "rgba(31,36,55,0.45)",
   /** Pressed-state veil. */
   press: "rgba(31,36,55,0.06)",
+  /** Line-art strokes for empty-state illustrations — quiet, decorative. */
+  illustration: "rgba(31,36,55,0.42)",
+  /** The faintest illustration accents (steam wisps, ground line). */
+  illustrationFaint: "rgba(31,36,55,0.30)",
+} as const;
+
+/**
+ * Soft whitewash opacities — the mirror of `inkAlpha` for content sitting on a
+ * dark surface (the indigo welcome "door"). whitewash is rgb(251,249,244).
+ */
+export const whitewashAlpha = {
+  /** Quiet inactive markers on indigo (progress dots). */
+  faint: "rgba(251,249,244,0.32)",
+  /** A barely-there hairline ornament on indigo (door-frame arch). */
+  hairline: "rgba(251,249,244,0.14)",
 } as const;
 
 /** Font family names as registered with expo-font in fonts.ts. */

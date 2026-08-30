@@ -18,8 +18,6 @@ import type {
   Case,
   CaseStatus,
   Category,
-  FeedComment,
-  FeedPost,
   GeoLocation,
   MediaAsset,
   User,
@@ -123,16 +121,4 @@ export interface Repository {
   getUser(id: string): Promise<User | null>;
   /** Subscribe to current-user changes (role toggle, impact updates). */
   subscribeCurrentUser(listener: (user: User) => void): Unsubscribe;
-
-  // ─── Community feed ────────────────────────────────────────────────────
-  /** List feed posts, newest first. */
-  listFeed(): Promise<FeedPost[]>;
-  /** Compose a new post. Returns the created post and notifies feed listeners. */
-  createPost(input: { authorId: string; text: string; media?: MediaAsset }): Promise<FeedPost>;
-  /** Toggle the current user's like on a post. Returns the updated post. */
-  toggleLike(postId: string, userId: string): Promise<FeedPost>;
-  /** Add a comment to a post. Returns the created comment. */
-  addComment(postId: string, authorId: string, text: string): Promise<FeedComment>;
-  /** Subscribe to the feed collection. Fires on post/like/comment writes. */
-  subscribeFeed(listener: Listener<FeedPost>): Unsubscribe;
 }

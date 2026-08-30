@@ -18,7 +18,6 @@ export const strings = {
   tabs: {
     map: "Map",
     myReports: "My reports",
-    feed: "Feed",
     profile: "Profile",
   },
 
@@ -414,14 +413,13 @@ export const strings = {
   },
 
   /**
-   * Onboarding + mock auth (Phase 8). A short set of held moments — role
-   * framing, phone, a mock OTP, an optional volunteer opt-in, and permission
-   * priming — before landing on the map. Warm neighbour voice; one marigold CTA
-   * per step. The OTP is a demo (any 6 digits) and the caption says so plainly.
+   * Onboarding (Phase 8). A short set of held moments — role framing,
+   * an optional volunteer opt-in, and permission priming — before landing on the map.
+   * Warm neighbour voice; one marigold CTA per step.
    */
   onboarding: {
-    /** Skip straight to the map, no account. Present from the first step. */
-    skip: "Continue without an account",
+    /** Skip straight to the map. Present from the first step. */
+    skip: "Skip",
     next: "Continue",
     back: "Back",
 
@@ -430,37 +428,10 @@ export const strings = {
       kicker: "Welcome to the mohalla",
       title: "Your street, looking after itself.",
       body: "See an animal in trouble — hurt, stuck, or worse — and put it on a live map in three taps. Nearby neighbours claim it and see it through.",
-      cta: "Get started",
+      cta: "Step inside",
     },
 
-    /** Step 2 — phone entry. */
-    phone: {
-      title: "What's your number?",
-      body: "We'll text a code to set up your account. Your number stays off your reports.",
-      label: "Phone number",
-      placeholder: "98765 43210",
-      /** Shown when the field isn't a plausible number yet. */
-      invalid: "Enter a 10-digit mobile number.",
-      cta: "Send me a code",
-      sending: "Sending your code…",
-    },
-
-    /** Step 3 — mock OTP entry. */
-    otp: {
-      title: "Enter the code",
-      /** Interpolates the masked number the code went to. */
-      body: (phone: string): string => `We sent a 6-digit code to ${phone}.`,
-      /** Honest demo hint. */
-      demoHint: "Demo: any 6 digits will do.",
-      resend: "Resend code",
-      cta: "Verify",
-      verifying: "Checking your code…",
-      invalid: "That code needs 6 digits.",
-      /** The small confirmation beat once verified. */
-      verified: "You're in.",
-    },
-
-    /** Step 4 — optional volunteer opt-in. */
+    /** Step 2 — optional volunteer opt-in. */
     volunteer: {
       title: "Want to help out too?",
       body: "Volunteers see injured, stray, and emergency cases nearby — and are the neighbour who shows up. You can turn this on any time from your profile.",
@@ -564,6 +535,34 @@ export const strings = {
     errorBody: "Check your connection and try again.",
     offlineTitle: "You're offline",
     offlineBody: "We'll sync your mohalla the moment you're back.",
+  },
+
+  /**
+   * Data-layer errors surfaced by the Supabase repository (`RepositoryError`
+   * messages). The DB's guarded RPCs raise coded exceptions (already_claimed,
+   * not_volunteer, …); the repository maps each to one of these in-voice
+   * sentences. Direct, never apologetic — the warm-neighbour voice.
+   */
+  data: {
+    /** Fallback for any unmapped repository / network failure. */
+    generic: "Something went wrong. Check your connection and try again.",
+    /** Session couldn't be established (anonymous sign-in failed). */
+    notSignedIn: "Couldn't set up your session. Check your connection and try again.",
+    /** A case / profile / post lookup came back empty. */
+    caseNotFound: "That case couldn't be found.",
+    profileNotFound: "That profile couldn't be found.",
+    postNotFound: "That post couldn't be found.",
+    /** claim_case guards. */
+    alreadyClaimed: "Someone already claimed this case.",
+    notVolunteer: "Turn on volunteering to claim cases nearby.",
+    alreadyResolved: "This case is already resolved.",
+    /** update_case_status / resolve_case / thank_volunteer authorisation. */
+    notAuthorized: "You're not on this case.",
+    notClaimer: "Only the volunteer on this case can resolve it.",
+    notReporter: "Only the reporter can thank the volunteer.",
+    notResolved: "This case isn't resolved yet.",
+    /** Media upload failed before a report could be filed. */
+    uploadFailed: "Couldn't upload your photo. Check your connection and try again.",
   },
 } as const;
 

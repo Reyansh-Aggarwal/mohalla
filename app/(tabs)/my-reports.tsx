@@ -20,11 +20,12 @@ import { useCallback } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { FlatList } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
-import { OfflineNotice, Text } from "@/ui";
+import { ClipboardPawArt, OfflineNotice, Text } from "@/ui";
 import { colors, motion } from "@/ui/tokens";
+import { dockClearance } from "@/ui/tabDock";
 import { strings } from "@/lib/strings";
 import { useOnline } from "@/lib/connectivity";
 import type { Case } from "@/data";
@@ -36,6 +37,7 @@ const STAGGER_CAP = 8;
 
 export default function MyReportsScreen(): React.JSX.Element {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const online = useOnline();
   const { cases, loading, error, retry } = useMyReports();
 
@@ -100,7 +102,8 @@ export default function MyReportsScreen(): React.JSX.Element {
         </Centered>
       ) : cases.length === 0 ? (
         <Centered>
-          <Text variant="title" className="text-center">
+          <ClipboardPawArt size={84} />
+          <Text variant="title" className="mt-4 text-center">
             {strings.myReports.emptyTitle}
           </Text>
           <Text
@@ -120,7 +123,8 @@ export default function MyReportsScreen(): React.JSX.Element {
           contentContainerStyle={{
             paddingHorizontal: 20,
             paddingTop: 12,
-            paddingBottom: 24,
+            // Clear the floating dock so the last row isn't hidden behind it.
+            paddingBottom: dockClearance(insets.bottom) + 24,
           }}
           showsVerticalScrollIndicator={false}
         />

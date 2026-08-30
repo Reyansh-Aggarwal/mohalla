@@ -25,8 +25,9 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { OfflineNotice, Text } from "@/ui";
+import { OfflineNotice, SleepingDogArt, Text } from "@/ui";
 import { colors } from "@/ui/tokens";
+import { dockClearance } from "@/ui/tabDock";
 import { strings } from "@/lib/strings";
 import { useOnline } from "@/lib/connectivity";
 import type { Case } from "@/data";
@@ -45,9 +46,6 @@ import {
 
 /** iOS uses the default (Apple) provider; Android uses Google. */
 const PROVIDER = Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT;
-
-/** Tab-bar height mirrors app/(tabs)/_layout.tsx (56 + bottom inset). */
-const TAB_BAR_BASE = 56;
 
 export default function MapScreen(): React.JSX.Element {
   const router = useRouter();
@@ -73,7 +71,8 @@ export default function MapScreen(): React.JSX.Element {
     [visible, selectedId],
   );
 
-  const bottomOffset = TAB_BAR_BASE + insets.bottom + 16;
+  // Float clear of the dock: dock clearance plus a breathing gap above the pill.
+  const bottomOffset = dockClearance(insets.bottom) + 16;
 
   return (
     <View className="flex-1 bg-whitewash">
@@ -149,7 +148,8 @@ export default function MapScreen(): React.JSX.Element {
         </StateOverlay>
       ) : visible.length === 0 ? (
         <StateOverlay bottomOffset={bottomOffset}>
-          <Text variant="body" tone="secondary" className="text-center">
+          <SleepingDogArt size={80} />
+          <Text variant="body" tone="secondary" className="mt-3 text-center">
             {strings.map.empty}
           </Text>
         </StateOverlay>

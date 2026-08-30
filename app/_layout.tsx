@@ -11,8 +11,17 @@ import * as SplashScreen from "expo-splash-screen";
 import { fontMap } from "@/ui/fonts";
 import { colors } from "@/ui/tokens";
 import { RepositoryProvider } from "@/data";
+import type { Repository } from "@/data";
+import { isSupabaseConfigured, SupabaseRepository } from "@/data/supabase";
 import { ConnectivityProvider } from "@/lib/connectivity";
 import { OnboardingProvider, useOnboarding } from "@/features/onboarding";
+
+// Build the data surface once for the app's life. When the Supabase env vars are
+// present we use the live backend; otherwise `undefined` lets RepositoryProvider
+// fall back to the seeded MockRepository, so the app always runs.
+const repository: Repository | undefined = isSupabaseConfigured()
+  ? new SupabaseRepository()
+  : undefined;
 
 // StatusBar's `backgroundColor` prop is Android-only and typed off the default
 // export in this version; `style="dark"` gives dark glyphs on our whitewash
@@ -40,7 +49,7 @@ export default function RootLayout(): React.JSX.Element | null {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <RepositoryProvider>
+        <RepositoryProvider repository={repository}>
           <ConnectivityProvider>
             <OnboardingProvider>
               <StatusBar style="dark" />

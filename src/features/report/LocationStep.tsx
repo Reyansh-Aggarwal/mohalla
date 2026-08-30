@@ -97,7 +97,7 @@ export function LocationStep({
           style={{ flex: 1 }}
           initialRegion={region}
           customMapStyle={quietMapStyle}
-          showsPointsOfInterests={false}
+          showsPointsOfInterest={false}
           showsCompass={false}
           toolbarEnabled={false}
           onRegionChangeComplete={onRegionChangeComplete}

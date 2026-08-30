@@ -17,20 +17,33 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 
-import { colors, inkAlpha, motion } from "@/ui/tokens";
+import { colors, inkAlpha, motion, whitewashAlpha } from "@/ui/tokens";
 
 export type ProgressDotsProps = {
   /** Total steps. */
   total: number;
   /** 0-based index of the active step. */
   index: number;
+  /**
+   * Sitting on the indigo welcome "door" rather than whitewash. Flips the dots
+   * to a quiet whitewash treatment (marigold stays spent on the CTA — the
+   * active dot is plain whitewash, never a second marigold on the step).
+   */
+  onDark?: boolean;
 };
 
-export function ProgressDots({ total, index }: ProgressDotsProps): React.JSX.Element {
+export function ProgressDots({
+  total,
+  index,
+  onDark = false,
+}: ProgressDotsProps): React.JSX.Element {
   const reduceMotion = useReducedMotion();
   const layout = reduceMotion
     ? undefined
     : LinearTransition.duration(motion.duration.standard);
+
+  const activeColor = onDark ? colors.whitewash : colors.marigold;
+  const inactiveColor = onDark ? whitewashAlpha.faint : inkAlpha.border;
 
   return (
     <View
@@ -49,7 +62,7 @@ export function ProgressDots({ total, index }: ProgressDotsProps): React.JSX.Ele
               height: 6,
               width: active ? 22 : 6,
               borderRadius: 3,
-              backgroundColor: active ? colors.marigold : inkAlpha.border,
+              backgroundColor: active ? activeColor : inactiveColor,
             }}
           />
         );

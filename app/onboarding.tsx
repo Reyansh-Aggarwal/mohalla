@@ -1,17 +1,13 @@
 /**
- * Onboarding — the first-run flow: role framing → phone → mock OTP → optional
- * volunteer opt-in → permission priming → the map.
+ * Onboarding — the first-run flow: role framing → optional volunteer opt-in →
+ * permission priming → the map.
  *
- * One continuous surface (like the report flow): the five steps live as internal
+ * One continuous surface (like the report flow): the three steps live as internal
  * state, not nested routes, so the whole thing reads as one gesture with the
  * shared direction-aware transition between steps (StepShell). Everything is on
  * quiet whitewash — no cards — so each step is a single held moment: a Bricolage
- * headline, one body line, and one marigold CTA. A "continue without an account"
- * path is present from the first step and skips straight to the map.
- *
- * Mock auth: the OTP accepts any 6 digits after a brief fake verify delay; a
- * caption says so plainly (demo). On verify, a small indigo scale-in beat
- * (VerifiedBeat) lands before the flow advances.
+ * headline, one body line, and one marigold CTA. A "skip" path is present from
+ * the first step and jumps straight to the map.
  *
  * Gating: `useOnboarding` (in-memory session) decides whether the root layout
  * sends a cold start here; finishing or skipping calls `complete()` and the
@@ -21,44 +17,48 @@
  *  - **Step slide** (direction-aware transition): each step slides in from the
  *    right going forward, from the left going back — reused StepShell (250ms,
  *    ease-out entrances, quick fade exit). Reduced motion → plain fade.
- *  - **Verify settle** (scale-in): the OTP confirmation check scales 0.6 → 1 on
- *    the token spring (never from 0). Reduced motion → fade.
  *  - **Press feedback**: the Button primitive's shared 0.97 tap.
  *  - **Progress dots** (continuity transition): the active marker travels.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  TextInput,
+  StyleSheet,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 
 import { Button, Text } from "@/ui";
-import { colors, fonts, inkAlpha, radius, type as typeScale } from "@/ui/tokens";
+import {
+  colors,
+  motion,
+  whitewashAlpha,
+} from "@/ui/tokens";
 import { strings } from "@/lib/strings";
 import { useRepository } from "@/data";
 import {
-  OTP_LENGTH,
-  OtpInput,
   ProgressDots,
-  VerifiedBeat,
   useOnboarding,
 } from "@/features/onboarding";
 import { StepShell } from "@/features/report";
 
-/** The ordered steps. `verified` is a transient beat, not a page you page to. */
-const STEPS = ["welcome", "phone", "otp", "volunteer", "permissions"] as const;
+/** The ordered steps. */
+const STEPS = ["welcome", "volunteer", "permissions"] as const;
 type Step = (typeof STEPS)[number];
-
-/** Brief fake verify delay so the mock OTP feels like it checked something. */
-const VERIFY_DELAY_MS = 650;
-const SEND_DELAY_MS = 450;
 
 export default function OnboardingScreen(): React.JSX.Element {
   const router = useRouter();
@@ -68,20 +68,12 @@ export default function OnboardingScreen(): React.JSX.Element {
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
 
-  const [phone, setPhone] = useState("");
-  const [phoneError, setPhoneError] = useState(false);
-  const [sending, setSending] = useState(false);
-
-  const [otp, setOtp] = useState("");
-  const [otpError, setOtpError] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  /** Show the VerifiedBeat overlay; it advances the flow when done. */
-  const [verified, setVerified] = useState(false);
-
   const [optingIn, setOptingIn] = useState(false);
   const [optError, setOptError] = useState(false);
 
   const step: Step = STEPS[stepIndex] ?? "welcome";
+  /** Step 0 is the indigo "door" — a dark full-bleed surface, unlike the rest. */
+  const onWelcome = step === "welcome";
 
   const goToStep = useCallback((next: number, dir: 1 | -1) => {
     setDirection(dir);
@@ -94,54 +86,16 @@ export default function OnboardingScreen(): React.JSX.Element {
 
   const onBack = useCallback(() => {
     if (stepIndex === 0) return;
+    Keyboard.dismiss();
     goToStep(stepIndex - 1, -1);
   }, [stepIndex, goToStep]);
 
   /** Land on the map — flip the gate, then replace so back doesn't return here. */
   const finish = useCallback(() => {
+    Keyboard.dismiss();
     complete();
     router.replace("/(tabs)");
   }, [complete, router]);
-
-  // ── Phone → send code ──────────────────────────────────────────────────────
-  const phoneDigits = phone.replace(/\D/g, "");
-  const phoneValid = phoneDigits.length === 10;
-
-  const sendCode = useCallback(() => {
-    if (!phoneValid) {
-      setPhoneError(true);
-      return;
-    }
-    setPhoneError(false);
-    setSending(true);
-    // Mock send — a short delay, then move to the OTP step.
-    setTimeout(() => {
-      setSending(false);
-      advance();
-    }, SEND_DELAY_MS);
-  }, [phoneValid, advance]);
-
-  // ── OTP → verify (mock: any 6 digits) ──────────────────────────────────────
-  const otpValid = otp.length === OTP_LENGTH;
-
-  const verify = useCallback(() => {
-    if (!otpValid) {
-      setOtpError(true);
-      return;
-    }
-    setOtpError(false);
-    setVerifying(true);
-    // Mock verify — a brief delay, then the confirmation beat.
-    setTimeout(() => {
-      setVerifying(false);
-      setVerified(true);
-    }, VERIFY_DELAY_MS);
-  }, [otpValid]);
-
-  const onVerifiedDone = useCallback(() => {
-    setVerified(false);
-    advance();
-  }, [advance]);
 
   // ── Volunteer opt-in ───────────────────────────────────────────────────────
   const optIn = useCallback(async () => {
@@ -157,108 +111,114 @@ export default function OnboardingScreen(): React.JSX.Element {
     }
   }, [repo, advance]);
 
-  // Masked number for the OTP body line (last two digits shown).
-  const maskedPhone = useMemo(() => {
-    if (phoneDigits.length < 4) return phoneDigits;
-    return `•••• •• ${phoneDigits.slice(-2)}`;
-  }, [phoneDigits]);
+  return (
+    // Root stays whitewash. The indigo backdrop is a separate full-bleed layer
+    // that crossfades in only on the welcome step (see IndigoBackdrop), so it
+    // paints the safe areas and header/footer too — no white seams at the edges
+    // — and dissolves to reveal whitewash as you step through.
+    <View className="flex-1 bg-whitewash">
+      {/* Light glyphs over the indigo door; dark on the whitewash steps. */}
+      <StatusBar style={onWelcome ? "light" : "dark"} />
+      <IndigoBackdrop visible={onWelcome} />
+      <SafeAreaView className="flex-1" edges={["top", "bottom"]}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          {/* Header: progress dots + a quiet back on later steps. */}
+          <View className="px-5 pt-2 flex-row items-center justify-between h-11">
+            <View style={{ width: 56 }}>
+              {stepIndex > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={strings.onboarding.back}
+                  onPress={onBack}
+                  hitSlop={10}
+                  className="h-11 justify-center"
+                >
+                  <Text variant="caption" tone="secondary">
+                    {strings.onboarding.back}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <ProgressDots total={STEPS.length} index={stepIndex} onDark={onWelcome} />
+            <View style={{ width: 56 }} />
+          </View>
 
-  // The confirmation beat takes over the surface once verified.
-  if (verified) {
-    return (
-      <SafeAreaView className="flex-1 bg-whitewash" edges={["top", "bottom"]}>
-        <VerifiedBeat onDone={onVerifiedDone} />
+          {/* The active step, wrapped in the direction-aware transition. */}
+          <View className="flex-1">
+            <StepShell stepKey={step} direction={direction}>
+              <ScrollView
+                contentContainerStyle={{ padding: 24, flexGrow: 1 }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {step === "welcome" ? (
+                  <WelcomeStep />
+                ) : step === "volunteer" ? (
+                  <VolunteerStep error={optError} />
+                ) : (
+                  <PermissionsStep />
+                )}
+              </ScrollView>
+            </StepShell>
+          </View>
+
+          {/* Sticky footer: one marigold CTA per step + the skip/secondary path. */}
+          <View className="px-6 pb-3 pt-2">
+            <StepFooter
+              step={step}
+              optingIn={optingIn}
+              onWelcome={advance}
+              onOptIn={() => void optIn()}
+              onVolunteerSkip={advance}
+              onPermissions={finish}
+              onSkipAll={finish}
+            />
+          </View>
+        </KeyboardAvoidingView>
       </SafeAreaView>
-    );
-  }
+    </View>
+  );
+}
+
+/**
+ * The indigo "door" surface for the welcome step — a full-bleed layer behind the
+ * whole screen (safe areas included), so step 0 reads as one solid indigo wall
+ * with no white seams.
+ *
+ * Motion (named — animation-vocabulary): a **crossfade**. It fades in on the
+ * welcome step and out as you leave, so the surface change never flashes — under
+ * the StepShell's direction-aware slide, the two together read as stepping
+ * through the door into the bright interior. Opacity only (GPU); reduced motion
+ * snaps, matching the app's other reduced-motion gates.
+ */
+function IndigoBackdrop({ visible }: { visible: boolean }): React.JSX.Element {
+  const reduceMotion = useReducedMotion();
+  const opacity = useSharedValue(visible ? 1 : 0);
+
+  useEffect(() => {
+    const target = visible ? 1 : 0;
+    opacity.value = reduceMotion
+      ? target
+      : withTiming(target, {
+          duration: motion.duration.standard,
+          easing: Easing.bezier(...motion.easeOut),
+        });
+  }, [visible, reduceMotion, opacity]);
+
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   return (
-    <SafeAreaView className="flex-1 bg-whitewash" edges={["top", "bottom"]}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        {/* Header: progress dots + a quiet back on later steps. */}
-        <View className="px-5 pt-2 flex-row items-center justify-between h-11">
-          <View style={{ width: 56 }}>
-            {stepIndex > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={strings.onboarding.back}
-                onPress={onBack}
-                hitSlop={10}
-                className="h-11 justify-center"
-              >
-                <Text variant="caption" tone="secondary">
-                  {strings.onboarding.back}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <ProgressDots total={STEPS.length} index={stepIndex} />
-          <View style={{ width: 56 }} />
-        </View>
-
-        {/* The active step, wrapped in the direction-aware transition. */}
-        <View className="flex-1">
-          <StepShell stepKey={step} direction={direction}>
-            <ScrollView
-              contentContainerStyle={{ padding: 24, flexGrow: 1 }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {step === "welcome" ? (
-                <WelcomeStep />
-              ) : step === "phone" ? (
-                <PhoneStep
-                  value={phone}
-                  onChange={(v) => {
-                    setPhone(v);
-                    if (phoneError) setPhoneError(false);
-                  }}
-                  showError={phoneError}
-                />
-              ) : step === "otp" ? (
-                <OtpStep
-                  phone={maskedPhone}
-                  value={otp}
-                  onChange={(v) => {
-                    setOtp(v);
-                    if (otpError) setOtpError(false);
-                  }}
-                  onComplete={verify}
-                  showError={otpError}
-                  onResend={() => setOtp("")}
-                />
-              ) : step === "volunteer" ? (
-                <VolunteerStep error={optError} />
-              ) : (
-                <PermissionsStep />
-              )}
-            </ScrollView>
-          </StepShell>
-        </View>
-
-        {/* Sticky footer: one marigold CTA per step + the skip/secondary path. */}
-        <View className="px-6 pb-3 pt-2">
-          <StepFooter
-            step={step}
-            phoneSending={sending}
-            otpVerifying={verifying}
-            optingIn={optingIn}
-            canSend={phoneValid}
-            canVerify={otpValid}
-            onWelcome={advance}
-            onSend={sendCode}
-            onVerify={verify}
-            onOptIn={() => void optIn()}
-            onVolunteerSkip={advance}
-            onPermissions={finish}
-            onSkipAll={finish}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: colors.indigo },
+        style,
+      ]}
+    />
   );
 }
 
@@ -279,131 +239,53 @@ function WelcomeStep(): React.JSX.Element {
   const c = strings.onboarding.welcome;
   return (
     <View className="flex-1 justify-center">
-      <Text variant="caption" tone="indigo" className="uppercase" style={{ letterSpacing: 1 }}>
+      {/* Quiet ornament: the arched frame of an old mohalla doorway, hairline
+          whitewash behind the words — the one decorative note, earning its
+          place by making the "indigo door" literal. */}
+      <DoorArch />
+      <Text
+        variant="caption"
+        tone="onColor"
+        className="uppercase"
+        style={{ letterSpacing: 1, opacity: 0.7 }}
+      >
         {c.kicker}
       </Text>
-      <Text variant="display" className="mt-3" style={{ maxWidth: 340 }}>
+      <Text variant="display" tone="onColor" className="mt-3" style={{ maxWidth: 340 }}>
         {c.title}
       </Text>
-      <Text variant="body" tone="secondary" className="mt-4" style={{ maxWidth: 340 }}>
+      <Text
+        variant="body"
+        tone="onColor"
+        className="mt-4"
+        style={{ maxWidth: 340, opacity: 0.78 }}
+      >
         {c.body}
       </Text>
     </View>
   );
 }
 
-function PhoneStep({
-  value,
-  onChange,
-  showError,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  showError: boolean;
-}): React.JSX.Element {
-  const c = strings.onboarding.phone;
+/** The doorway arch behind the welcome headline — a 2px whitewash hairline,
+ *  rounded top, open at the bottom (a frame you walk through). Decorative only. */
+function DoorArch(): React.JSX.Element {
   return (
-    <View>
-      <StepHeading title={c.title} body={c.body} />
-      <Text
-        variant="caption"
-        tone="muted"
-        className="mt-8 mb-2 uppercase"
-        style={{ letterSpacing: 0.6 }}
-      >
-        {c.label}
-      </Text>
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      className="items-center justify-center"
+    >
       <View
-        className="flex-row items-center"
         style={{
-          borderRadius: radius.input,
-          borderWidth: 1,
-          borderColor: showError ? colors.sos : inkAlpha.border,
-          backgroundColor: colors.whitewash,
-          paddingHorizontal: 14,
-          height: 56,
+          width: 232,
+          height: 380,
+          borderWidth: 2,
+          borderBottomWidth: 0,
+          borderColor: whitewashAlpha.hairline,
+          borderTopLeftRadius: 116,
+          borderTopRightRadius: 116,
         }}
-      >
-        <Text variant="mono" tone="secondary" style={{ fontFamily: fonts.monoMedium, fontSize: 18 }}>
-          +91
-        </Text>
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          autoComplete="tel"
-          maxLength={12}
-          placeholder={c.placeholder}
-          placeholderTextColor={inkAlpha.muted}
-          autoFocus
-          accessibilityLabel={c.label}
-          style={{
-            flex: 1,
-            marginLeft: 10,
-            fontFamily: fonts.monoMedium,
-            fontSize: 18,
-            color: colors.ink,
-            letterSpacing: 1,
-          }}
-        />
-      </View>
-      {showError ? (
-        <Text variant="caption" tone="sos" className="mt-2">
-          {c.invalid}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function OtpStep({
-  phone,
-  value,
-  onChange,
-  onComplete,
-  showError,
-  onResend,
-}: {
-  phone: string;
-  value: string;
-  onChange: (v: string) => void;
-  onComplete: () => void;
-  showError: boolean;
-  onResend: () => void;
-}): React.JSX.Element {
-  const c = strings.onboarding.otp;
-  return (
-    <View>
-      <StepHeading title={c.title} body={c.body(phone)} />
-      <View className="mt-8">
-        <OtpInput
-          value={value}
-          onChange={onChange}
-          onComplete={onComplete}
-          accessibilityLabel={c.title}
-        />
-      </View>
-      {showError ? (
-        <Text variant="caption" tone="sos" className="mt-3">
-          {c.invalid}
-        </Text>
-      ) : (
-        <Text variant="caption" tone="muted" className="mt-3">
-          {c.demoHint}
-        </Text>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={c.resend}
-        onPress={onResend}
-        hitSlop={8}
-        className="self-start mt-5 py-1"
-      >
-        <Text variant="secondary" tone="indigo">
-          {c.resend}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -462,28 +344,16 @@ function PrimeRow({ title, body }: { title: string; body: string }): React.JSX.E
 
 function StepFooter({
   step,
-  phoneSending,
-  otpVerifying,
   optingIn,
-  canSend,
-  canVerify,
   onWelcome,
-  onSend,
-  onVerify,
   onOptIn,
   onVolunteerSkip,
   onPermissions,
   onSkipAll,
 }: {
   step: Step;
-  phoneSending: boolean;
-  otpVerifying: boolean;
   optingIn: boolean;
-  canSend: boolean;
-  canVerify: boolean;
   onWelcome: () => void;
-  onSend: () => void;
-  onVerify: () => void;
   onOptIn: () => void;
   onVolunteerSkip: () => void;
   onPermissions: () => void;
@@ -496,24 +366,8 @@ function StepFooter({
       return (
         <>
           <Button label={o.welcome.cta} onPress={onWelcome} />
-          <SkipLink label={o.skip} onPress={onSkipAll} />
+          <SkipLink label={o.skip} onPress={onSkipAll} onDark />
         </>
-      );
-    case "phone":
-      return (
-        <Button
-          label={phoneSending ? o.phone.sending : o.phone.cta}
-          onPress={onSend}
-          disabled={!canSend || phoneSending}
-        />
-      );
-    case "otp":
-      return (
-        <Button
-          label={otpVerifying ? o.otp.verifying : o.otp.cta}
-          onPress={onVerify}
-          disabled={!canVerify || otpVerifying}
-        />
       );
     case "volunteer":
       return (
@@ -531,8 +385,17 @@ function StepFooter({
   }
 }
 
-/** A quiet secondary path under the primary CTA (skip / maybe later). */
-function SkipLink({ label, onPress }: { label: string; onPress: () => void }): React.JSX.Element {
+/** A quiet secondary path under the primary CTA (skip / maybe later). On the
+ *  indigo door it goes whitewash at ~70% — quiet, but legible on the dark wall. */
+function SkipLink({
+  label,
+  onPress,
+  onDark = false,
+}: {
+  label: string;
+  onPress: () => void;
+  onDark?: boolean;
+}): React.JSX.Element {
   return (
     <Pressable
       accessibilityRole="button"
@@ -541,7 +404,11 @@ function SkipLink({ label, onPress }: { label: string; onPress: () => void }): R
       hitSlop={10}
       className="items-center mt-3 py-2"
     >
-      <Text variant="secondary" tone="indigo">
+      <Text
+        variant="secondary"
+        tone={onDark ? "onColor" : "indigo"}
+        style={onDark ? { opacity: 0.7 } : undefined}
+      >
         {label}
       </Text>
     </Pressable>

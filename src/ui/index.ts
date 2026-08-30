@@ -16,11 +16,21 @@ export type { CardProps } from "./Card";
 export { StatusBadge } from "./StatusBadge";
 export type { StatusBadgeProps, CaseStatus } from "./StatusBadge";
 
+export { CaseIdStamp } from "./CaseIdStamp";
+export type { CaseIdStampProps, CaseIdStampSize } from "./CaseIdStamp";
+
 export { Screen } from "./Screen";
 export type { ScreenProps } from "./Screen";
 
 export { OfflineNotice } from "./OfflineNotice";
 export type { OfflineNoticeProps } from "./OfflineNotice";
+
+export {
+  SleepingDogArt,
+  ChaiGlassArt,
+  ClipboardPawArt,
+} from "./emptyArt";
+export type { EmptyArtProps } from "./emptyArt";
 
 export * from "./tokens";
 export * from "./icons";

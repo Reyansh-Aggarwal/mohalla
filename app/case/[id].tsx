@@ -27,7 +27,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { Button, OfflineNotice, StatusBadge, Text } from "@/ui";
+import { Button, CaseIdStamp, OfflineNotice, StatusBadge, Text } from "@/ui";
 import { colors, fonts } from "@/ui/tokens";
 import { strings } from "@/lib/strings";
 import { useOnline } from "@/lib/connectivity";
@@ -183,11 +183,9 @@ export default function CaseDetailScreen(): React.JSX.Element {
             <StatusBadge status={status} />
           </View>
 
-          {/* Mono id + created time. */}
+          {/* Stamped id + created time. */}
           <View className="flex-row items-center mt-2">
-            <Text variant="mono" tone="secondary">
-              {c.id}
-            </Text>
+            <CaseIdStamp caseId={c.id} />
             <Text variant="mono" tone="muted" className="mx-2">
               ·
             </Text>

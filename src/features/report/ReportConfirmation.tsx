@@ -21,7 +21,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { View, type TextStyle } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -33,7 +33,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
-import { Text } from "@/ui";
+import { CaseIdStamp, Text } from "@/ui";
 import { colors, fonts, motion, type as typeScale } from "@/ui/tokens";
 import { strings } from "@/lib/strings";
 
@@ -218,18 +218,38 @@ function TypedId({
     };
   }, [full, reduceMotion]);
 
+  // The typed line = the id, then " is now on the map.". The id is the artifact,
+  // so it types *inside* the stamp; the trailing sentence stays plain mono. One
+  // `shown` counter drives both, so the cadence (and holdFor timing) is unchanged.
+  const idText: TextStyle = {
+    fontFamily: fonts.monoMedium,
+    fontSize: typeScale.body,
+  };
+  const shownId = full.slice(0, Math.min(shown, caseId.length));
+  const shownTail = shown > caseId.length ? full.slice(caseId.length, shown) : "";
+
   return (
-    <Text
-      variant="mono"
-      tone="ink"
-      className="mt-4 text-center"
-      style={{
-        fontFamily: fonts.monoMedium,
-        fontSize: typeScale.body,
-      }}
-    >
-      {full.slice(0, shown)}
-    </Text>
+    <View className="mt-4 flex-row flex-wrap items-center justify-center">
+      <CaseIdStamp caseId={caseId}>
+        {/* Reserve the full id width (invisible sizer) so the chip never
+            resizes as characters land; the visible slice overlays it. */}
+        <View>
+          <Text variant="mono" tone="secondary" style={[idText, { opacity: 0 }]}>
+            {caseId}
+          </Text>
+          <Text
+            variant="mono"
+            tone="secondary"
+            style={[idText, { position: "absolute", left: 0, top: 0 }]}
+          >
+            {shownId}
+          </Text>
+        </View>
+      </CaseIdStamp>
+      <Text variant="mono" tone="secondary" style={idText}>
+        {shownTail}
+      </Text>
+    </View>
   );
 }
 

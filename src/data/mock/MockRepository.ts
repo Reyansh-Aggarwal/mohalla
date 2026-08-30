@@ -14,8 +14,6 @@
 import type {
   Case,
   CaseStatus,
-  FeedComment,
-  FeedPost,
   GeoLocation,
   MediaAsset,
   User,
@@ -29,7 +27,7 @@ import type {
   UserUpdate,
 } from "../repository";
 import { distanceMeters, isWithin } from "../geo";
-import { CURRENT_USER_ID, seedCases, seedFeed, seedUsers } from "./seed";
+import { CURRENT_USER_ID, seedCases, seedUsers } from "./seed";
 
 /** Default radius for the dedup "already reported nearby?" check. */
 const DEDUP_RADIUS_M = 200;
@@ -61,29 +59,20 @@ export class RepositoryError extends Error {
 export class MockRepository implements Repository {
   private cases: Case[];
   private users: User[];
-  private feed: FeedPost[];
   private currentUserId: string;
 
   private caseListeners = new Set<Listener<Case>>();
-  private feedListeners = new Set<Listener<FeedPost>>();
   private userListeners = new Set<(user: User) => void>();
 
-  /** Monotonic counters for minting new ids above the seeded range. */
+  /** Monotonic counter for minting new case ids above the seeded range. */
   private caseSeq: number;
-  private postSeq: number;
-  private commentSeq: number;
 
   constructor() {
     this.cases = clone(seedCases);
     this.users = clone(seedUsers);
-    this.feed = clone(seedFeed);
     this.currentUserId = CURRENT_USER_ID;
 
     this.caseSeq = maxNumericSuffix(this.cases.map((c) => c.id));
-    this.postSeq = maxNumericSuffix(this.feed.map((p) => p.id));
-    this.commentSeq = maxNumericSuffix(
-      this.feed.flatMap((p) => p.comments.map((c) => c.id)),
-    );
   }
 
   // ─── Cases ───────────────────────────────────────────────────────────────
@@ -269,70 +258,7 @@ export class MockRepository implements Repository {
     };
   }
 
-  // ─── Feed ──────────────────────────────────────────────────────────────
 
-  async listFeed(): Promise<FeedPost[]> {
-    await delay(LATENCY_MS);
-    return sortByCreatedDesc(this.feed).map(clone);
-  }
-
-  async createPost(input: {
-    authorId: string;
-    text: string;
-    media?: MediaAsset;
-  }): Promise<FeedPost> {
-    await delay(LATENCY_MS);
-    const post: FeedPost = {
-      id: this.mintId("FED", ++this.postSeq),
-      authorId: input.authorId,
-      text: input.text,
-      ...(input.media ? { media: clone(input.media) } : {}),
-      likes: [],
-      comments: [],
-      createdAt: nowIso(),
-    };
-    this.feed.unshift(post);
-    this.notifyFeed();
-    return clone(post);
-  }
-
-  async toggleLike(postId: string, userId: string): Promise<FeedPost> {
-    await delay(LATENCY_MS);
-    const post = this.requirePost(postId);
-    const idx = post.likes.indexOf(userId);
-    if (idx >= 0) {
-      post.likes.splice(idx, 1);
-    } else {
-      post.likes.push(userId);
-    }
-    this.notifyFeed();
-    return clone(post);
-  }
-
-  async addComment(
-    postId: string,
-    authorId: string,
-    text: string,
-  ): Promise<FeedComment> {
-    await delay(LATENCY_MS);
-    const post = this.requirePost(postId);
-    const comment: FeedComment = {
-      id: this.mintId("CMT", ++this.commentSeq),
-      authorId,
-      text,
-      createdAt: nowIso(),
-    };
-    post.comments.push(comment);
-    this.notifyFeed();
-    return clone(comment);
-  }
-
-  subscribeFeed(listener: Listener<FeedPost>): Unsubscribe {
-    this.feedListeners.add(listener);
-    return () => {
-      this.feedListeners.delete(listener);
-    };
-  }
 
   // ─── Internals ─────────────────────────────────────────────────────────
 
@@ -348,14 +274,6 @@ export class MockRepository implements Repository {
     const found = this.users.find((u) => u.id === id);
     if (!found) {
       throw new RepositoryError("That profile couldn't be found.");
-    }
-    return found;
-  }
-
-  private requirePost(id: string): FeedPost {
-    const found = this.feed.find((p) => p.id === id);
-    if (!found) {
-      throw new RepositoryError("That post couldn't be found.");
     }
     return found;
   }
@@ -382,13 +300,6 @@ export class MockRepository implements Repository {
   private notifyCases(): void {
     const snapshot = sortByCreatedDesc(this.cases).map(clone);
     this.caseListeners.forEach((l) => {
-      l(snapshot.map(clone));
-    });
-  }
-
-  private notifyFeed(): void {
-    const snapshot = sortByCreatedDesc(this.feed).map(clone);
-    this.feedListeners.forEach((l) => {
       l(snapshot.map(clone));
     });
   }

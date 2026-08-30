@@ -30,11 +30,12 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
 import { OfflineNotice, Text, Toggle } from "@/ui";
 import { colors, fonts, inkAlpha, radius } from "@/ui/tokens";
+import { dockClearance } from "@/ui/tabDock";
 import { strings } from "@/lib/strings";
 import { useOnline } from "@/lib/connectivity";
 import { useRepository } from "@/data";
@@ -43,6 +44,7 @@ import { useOnboarding } from "@/features/onboarding";
 
 export default function ProfileScreen(): React.JSX.Element {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const repo = useRepository();
   const online = useOnline();
   const { replay } = useOnboarding();
@@ -122,7 +124,7 @@ export default function ProfileScreen(): React.JSX.Element {
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-whitewash">
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: dockClearance(insets.bottom) + 32 }}
         showsVerticalScrollIndicator={false}
       >
         {!online ? <OfflineNotice className="mx-5 mt-4" /> : null}
